@@ -1,12 +1,11 @@
 /* ---------- my plan ----------
    Spots on the course where the spectator means to be, and when. A spot is
-   stored like a runner position - metres along the course - so who passes and
+   stored like a runner position - a route and metres along it - so who passes and
    when is always worked out live from the runners' current goals and actuals.
+   Runners on other routes count too wherever their route comes through the spot.
    Loaded before app.js; everything here runs only once app.js is up. */
 
 const PKEY = "rs.plan.v1";
-const WALK_M_PER_MIN = 5000/60;                 /* 5 km/h */
-const SPARE_MIN = 5;                            /* less slack than this between spots counts as tight */
 let plan = [], selectedSpot = null, tab = "runners";
 
 function loadPlan(){
@@ -24,21 +23,28 @@ function normaliseSpot(s){
   const d = Number(s && s.d), time = Number(s && s.time);
   if (!isFinite(d) || d < 0 || d > 400000 || !isFinite(time) || time < 0 || time >= 1440) return null;
   return { id: String(s.id || ("p" + Math.round(d))).slice(0, 24), d, time,
+           route: /^[\w-]{1,24}$/.test(s.route) ? s.route : "",
            name: String(s.name || "").slice(0, 60) || (d/1000).toFixed(1) + " km",
            note: String(s.note || "").slice(0, 120) };
 }
 const sortedPlan = () => plan.slice().sort((a,b) => a.time - b.time || a.d - b.d);
 
-/* every runner's pass time at a spot, earliest first */
-const passesAt = d => runners.map(r => ({r, at: timeAtDist(r, d)})).sort((a,b) => a.at - b.at);
+/* every runner whose route comes through a point, with their pass time, earliest first */
+function passesAt(rt, d){
+  const along = new Map(hitsAt(rt, d).map(h => [h.rt.id, h.d]));
+  return runners.filter(r => along.has(routeOf(r).id))
+    .map(r => ({r, at: timeAtDist(r, along.get(routeOf(r).id))})).sort((a,b) => a.at - b.at);
+}
+const spotRoute = s => routeById(s.route);
+const spotLL = s => posAt(spotRoute(s), s.d);
+const spotPasses = s => passesAt(spotRoute(s), s.d);
 function listNames(rows){
   const n = rows.map(o => o.r.name.split(/\s+/)[0]);
   return n.length < 3 ? n.join(" and ") : n.slice(0, -1).join(", ") + " and " + n[n.length-1];
 }
 
 /* nearest street name, read from the map's own vector tiles - nothing is sent anywhere */
-function nearestStreet(d){
-  const ll = posAt(d);
+function nearestStreet(ll){
   const kx = 111320*Math.cos(ll[1]*Math.PI/180), ky = 110540;
   let feats = [];
   try{ feats = map.querySourceFeatures("openmaptiles", {sourceLayer:"transportation_name"}); }catch(e){}
@@ -64,9 +70,9 @@ function nearestStreet(d){
 }
 
 /* ---------- add / edit a spot ---------- */
-function passRows(d, arrive){
-  const rows = passesAt(d);
-  if (!rows.length) return '<div class="empty" style="padding:10px">Add runners to see who passes here.</div>';
+function passRows(rt, d, arrive){
+  const rows = passesAt(rt, d);
+  if (!rows.length) return '<div class="empty" style="padding:10px">'+(runners.length ? "None of your runners’ routes come through here." : "Add runners to see who passes here.")+'</div>';
   return '<div class="splits">' + rows.map(o => {
     const miss = arrive != null && o.at < arrive;
     return '<div class="split'+(miss?" past":"")+'">'
@@ -75,26 +81,28 @@ function passRows(d, arrive){
       + '<b>'+hhmm(o.at)+'</b></div>';
   }).join("") + '</div>';
 }
-function openSpot(id, d){
+function openSpot(id, hit){
   const s = plan.find(x => x.id === id);
   const isNew = !s;
-  const cur = s || { d, time: Math.round(t), name: nearestStreet(d) || (d/1000).toFixed(1) + " km", note: "" };
+  const cur = s || { route: hit.route, d: hit.d, time: Math.round(t), note: "",
+                     name: nearestStreet(posAt(routeById(hit.route), hit.d)) || (hit.d/1000).toFixed(1) + " km" };
+  const rt = spotRoute(cur);
   openModal(
     '<h3>'+(isNew ? "Save this spot" : "Edit spot")+'</h3>'
-  + '<p class="sub">'+(cur.d/1000).toFixed(2)+' km along the course.</p>'
+  + '<p class="sub">'+(multi() ? esc(whereLabel(rt, cur.d)) : (cur.d/1000).toFixed(2)+' km along the course')+'.</p>'
   + '<div class="field"><label for="s-name">Name</label><input id="s-name" value="'+esc(cur.name)+'" autocomplete="off"></div>'
   + '<div class="two">'
     + '<div class="field"><label for="s-time">Be here by</label><input id="s-time" type="time" value="'+hhmm(cur.time)+'"></div>'
     + '<div class="field"><label for="s-note">Note</label><input id="s-note" value="'+esc(cur.note)+'" placeholder="e.g. north side" autocomplete="off"></div>'
   + '</div>'
-  + '<div class="field"><label>Who passes, and when</label><div id="s-pass">'+passRows(cur.d, cur.time)+'</div></div>'
+  + '<div class="field"><label>Who passes, and when</label><div id="s-pass">'+passRows(rt, cur.d, cur.time)+'</div></div>'
   + '<div class="actions"><button class="tbtn" id="s-cancel" style="flex:0 0 auto">Cancel</button>'
     + '<button class="tbtn primary" id="s-save">'+(isNew ? "Save spot" : "Save")+'</button></div>'
   + (isNew ? "" : '<button class="danger" id="s-del">Remove this spot</button>')
   );
   $("#s-time").addEventListener("input", () => {
     const v = parseClock($("#s-time").value);
-    $("#s-pass").innerHTML = passRows(cur.d, v);
+    $("#s-pass").innerHTML = passRows(rt, cur.d, v);
   });
   $("#s-cancel").addEventListener("click", closeModal);
   if (!isNew) $("#s-del").addEventListener("click", () => {
@@ -105,7 +113,7 @@ function openSpot(id, d){
   $("#s-save").addEventListener("click", () => {
     const time = parseClock($("#s-time").value);
     if (time == null){ flag("#s-time", "Needs a time"); return; }
-    const next = normaliseSpot({ id: isNew ? "p" + Date.now().toString(36) : id, d: cur.d, time,
+    const next = normaliseSpot({ id: isNew ? "p" + Date.now().toString(36) : id, route: cur.route, d: cur.d, time,
                                  name: $("#s-name").value.trim(), note: $("#s-note").value.trim() });
     if (isNew) plan.push(next); else Object.assign(s, next);
     selectedSpot = next.id; pin = null;
@@ -115,9 +123,10 @@ function openSpot(id, d){
 
 /* ---------- the plan timeline ---------- */
 function spotCard(s, i){
-  const rows = passesAt(s.d), missed = rows.filter(o => o.at < s.time);
-  const km = (s.d/1000).toFixed(1) + " km";
-  const meta = [s.name === km ? "" : km, esc(s.note)].filter(Boolean).join(" &middot; ");
+  const rows = spotPasses(s), missed = rows.filter(o => o.at < s.time);
+  const km = (s.d/1000).toFixed(1) + " km", rt = spotRoute(s);
+  const where = multi() ? '<span class="rtag"><i style="background:'+routeColour(rt)+'"></i>'+esc(rt.name)+'</span> ' + km : km;
+  const meta = [s.name === km && !multi() ? "" : where, esc(s.note)].filter(Boolean).join("<br>");     /* the note on a line of its own */
   return '<div class="scard'+(selectedSpot === s.id ? " sel" : "")+'" data-id="'+s.id+'">'
     + '<div class="snum">'+(i+1)+'</div>'
     + '<div><div class="rname">'+esc(s.name)+'</div>'
@@ -132,19 +141,6 @@ function spotCard(s, i){
     + '<button class="sedit" data-edit="'+s.id+'">Edit</button>'
     + '</div>';
 }
-/* can you get from one spot to the next? You stay until your runners have passed,
-   then walk the straight line at 5 km/h - real streets will take longer */
-function travelRow(a, b){
-  const later = passesAt(a.d).filter(o => o.at >= a.time).map(o => o.at);
-  const leave = Math.max(a.time, ...later);
-  const walk = haversine(posAt(a.d), posAt(b.d)) / WALK_M_PER_MIN;
-  const spare = b.time - leave - walk;
-  const st = spare >= SPARE_MIN ? "ok" : spare >= 0 ? "tight" : "short";
-  const verdict = st === "ok" ? Math.floor(spare) + " min spare"
-                : st === "tight" ? "Tight" : "Short by " + Math.ceil(-spare) + " min";
-  return '<div class="travel '+st+'"><span>Leave '+hhmm(leave)+' &middot; ~'+Math.ceil(walk)+' min walk ('
-    + (walk*WALK_M_PER_MIN/1000).toFixed(1)+' km)</span><b>'+verdict+'</b></div>';
-}
 function renderPlan(){
   const list = $("#plist"), spots = sortedPlan();
   $("#planCount").textContent = spots.length || "";
@@ -152,17 +148,14 @@ function renderPlan(){
     list.innerHTML = '<div class="empty">No spots yet.<br>Tap the course where you want to watch, then <b>Save this spot</b>.</div>';
     return;
   }
-  const out = [];
-  spots.forEach((s, i) => { if (i) out.push(travelRow(spots[i-1], s)); out.push(spotCard(s, i)); });
-  if (spots.length > 1) out.push('<div class="plan-foot">Walking times are straight-line at 5 km/h &mdash; real streets take longer.</div>');
-  list.innerHTML = out.join("");
+  list.innerHTML = spots.map(spotCard).join("");
 }
 
 /* numbered pins with the arrival time, in time order */
 function renderSpots(){
   if (!course){ $("#gSpots").innerHTML = ""; return; }
   $("#gSpots").innerHTML = sortedPlan().map((s, i) => {
-    const p = map.project(posAt(s.d));
+    const p = map.project(spotLL(s));
     if (!inView(p, 40)) return "";
     return '<g class="spot'+(selectedSpot === s.id ? " sel" : "")+'" data-id="'+s.id+'" transform="translate('+p.x.toFixed(1)+','+p.y.toFixed(1)+')">'
       + '<rect class="stag" x="6" y="-9" width="50" height="18" rx="9"></rect>'
@@ -177,7 +170,8 @@ function focusSpot(id){
   const s = plan.find(x => x.id === id); if (!s) return;
   selectedSpot = id;
   if (course){
-    const ll = posAt(s.d), p = map.project(ll);
+    setFocus(s.route);
+    const ll = spotLL(s), p = map.project(ll);
     const w = svgOverlay.clientWidth, h = svgOverlay.clientHeight;
     if (p.x < w*.15 || p.x > w*.85 || p.y < h*.15 || p.y > h*.85) map.easeTo({center: ll, duration: 500});
   }

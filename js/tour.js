@@ -4,57 +4,65 @@
    first visit, and again from the ? button. Loaded after app.js, whose state it drives. */
 
 const TOUR_KEY = "rs.tour.v1";
-let tourIdx = -1, tourSpot = null;            /* tourSpot: the course point the tap/save steps use */
+let tourIdx = -1, tourSpot = null;            /* tourSpot: the {route, d} the tap/save steps use */
 
 const val = x => typeof x === "function" ? x() : x;
+/* on a phone Course and help live in the ... menu, so point there instead */
+const shown = (el, alt) => el && el.offsetParent ? el : alt;
 
 const TOUR = [
-  { target: () => course ? $("#courseBtn") : $("#emptyCourse .drop"),
+  { target: () => course ? shown($("#courseBtn"), $("#moreBtn")) : $("#emptyCourse .drop"),
     wait:   () => !course,                     /* nothing else works until there is a course */
     title:  () => course ? "Your race course" : "Load your race",
     body:   () => course
-      ? "Tap Course any time to change the race details or load a different GPX."
-      : "Choose your race’s GPX file from Strava, Garmin or the race website. No file handy? Try the sample race." },
+      ? (shown($("#courseBtn")) ? "Tap Course" : "Open this menu and tap Course") + " any time to change the race details, add a route or load a different GPX."
+      : "Choose your race’s GPX file from Strava, Garmin or the race website. A marathon and a half on the same day? Add both. No file handy? Try the sample race." },
   { target: () => $("#addBtn"),
     title: "Add your runners",
-    body: "Give each runner a start time and a goal finish or pace. Their place on the course is predicted from that." },
-  { target: () => $("#dialwrap"), round: true,
-    title: "Turn the dial",
-    body: "Drag the ring to move through race morning. Every runner moves along the course with it." },
+    body: () => "Give each runner a start time and a goal finish or pace" + (multi() ? ", and pick their route" : "")
+      + ". Their place on the course is predicted from that." },
+  { target: () => ui.dial ? $("#dialwrap") : $("#miniClock"), round: () => ui.dial,
+    title: () => ui.dial ? "Turn the dial" : "Move the clock",
+    body: () => ui.dial ? "Drag the ring to move through race morning. Every runner moves along the course with it. Tap the time to shrink the dial out of the way."
+      : "Step through race morning a minute at a time, or hold the arrows. Every runner moves along the course with it. Tap the time to open the dial." },
+  { target: () => $("#mapctl"),
+    title: "Map tools",
+    body: "Switch the map style (topographic or satellite read better out of town), hide the dial, show where you are, or open the elevation profile." },
   { target: () => pointRect(tourSpot), round: true,
     enter: () => { tourSpot = tourPoint(); pin = tourSpot; renderAll(); },
     title: "Tap the course",
     body: "Tap anywhere on the route to see exactly when each runner will pass that point." },
   { target: () => $("#p-save"), overModal: true,
-    enter: () => openPasses(tourSpot != null ? tourSpot : TOTAL/2),
+    enter: () => openPasses(tourSpot || {route: focusRoute().id, d: focusRoute().dist/2}),
     leave: () => closeModal(),
     title: "Save this spot",
     body: "Set the dial to when you’ll be there, then save the spot. It goes into your plan." },
   { target: () => $('.tabs button[data-tab="plan"]'),
-    enter: () => showTab("plan"),
+    enter: () => { showTab("plan"); setSheet(true); },
     title: "Your plan",
-    body: "Your spots in time order: who passes each one, who you’d miss, and whether you can walk to the next one in time." },
+    body: "Your spots in time order: who passes each one and who you’d miss." },
   { target: () => $("#rlist .rcard") || $("#rlist"),
     enter: () => showTab("runners"),
     title: "Use real times",
     body: "Once a runner has started, tap them and choose Edit & set actuals. Enter their real start or pace and every prediction updates." },
-  { target: () => $("#helpBtn"),
+  { target: () => shown($("#helpBtn"), $("#moreBtn")),
     title: "You’re all set",
-    body: "Replay this tour any time from here." },
+    body: () => shown($("#helpBtn")) ? "Replay this tour any time from here." : "Replay this tour any time from this menu." },
 ];
 
 /* a point on the course that is on screen and clear of the dial */
 function tourPoint(){
   const d = dial.getBoundingClientRect(), s = $("#map").getBoundingClientRect();
   const cx = d.left + d.width/2 - s.left, cy = d.top + d.height/2 - s.top, rr = d.width/2 + 30;
+  const rt = focusRoute(), at = f => ({route: rt.id, d: rt.dist*f});
   for (const f of [.3, .2, .4, .7, .6, .15, .8, .5, .1, .9]){
-    const p = map.project(posAt(TOTAL*f));
-    if (p.x > 40 && p.y > 40 && p.x < s.width - 60 && p.y < s.height - 40 && Math.hypot(p.x - cx, p.y - cy) > rr) return TOTAL*f;
+    const p = map.project(posAt(rt, rt.dist*f));
+    if (p.x > 40 && p.y > 40 && p.x < s.width - 60 && p.y < s.height - 40 && (!ui.dial || Math.hypot(p.x - cx, p.y - cy) > rr)) return at(f);
   }
-  return TOTAL*.3;
+  return at(.3);
 }
-function pointRect(dist){
-  const s = $("#map").getBoundingClientRect(), p = map.project(posAt(dist));
+function pointRect(spot){
+  const s = $("#map").getBoundingClientRect(), p = map.project(posAt(routeById(spot.route), spot.d));
   return {left: s.left + p.x - 22, top: s.top + p.y - 22, width: 44, height: 44};
 }
 
@@ -89,7 +97,7 @@ function positionTour(){
   Object.assign(hole.style, {
     left: (r.left - pad) + "px", top: (r.top - pad) + "px",
     width: (r.width + pad*2) + "px", height: (r.height + pad*2) + "px",
-    borderRadius: s.round ? "50%" : "14px",
+    borderRadius: val(s.round) ? "50%" : "14px",
   });
   /* the card goes below the target if it fits, else above, else along the bottom edge */
   const vw = innerWidth, vh = innerHeight, w = card.offsetWidth, h = card.offsetHeight, gap = 14;

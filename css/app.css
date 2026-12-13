@@ -2,37 +2,49 @@
   --ground:#e7ecef; --water:#b2cee0; --park:#ccd8c3; --edge:#c2ccd3;
   --ink:#0e1922; --muted:#5c6f7c; --faint:#8a9aa6;
   --course:#b4243c; --accent:#0d7f8f;
-  --panel:#f5f8fa; --panel2:#ffffff; --line:#d5dee4;
+  /* Tonal layering: things separate by fill and elevation, never by outlines.
+     --panel is the base surface, --panel2 the fill one step in (cards, inputs, quiet buttons),
+     --fill-hi a step deeper for hover and pressed, --sel the selected tint. --line is only for
+     chart gridlines and progress tracks. */
+  --panel:#ffffff; --panel2:#eef2f5; --fill-hi:#e1e8ed; --line:#d5dee4;
+  --sel:color-mix(in srgb, var(--accent) 13%, var(--panel));
   --shadow:0 10px 30px rgba(14,25,34,.16), 0 2px 6px rgba(14,25,34,.08);
+  --lift:0 1px 3px rgba(14,25,34,.06), 0 6px 18px rgba(14,25,34,.07);
   --ok:#1f7a4d; --warn:#a8621a;
   /* clear-glass bezel */
   --glass-tint:rgba(255,255,255,.06); --tick:rgba(14,25,34,.55);
   --rim-hi:rgba(255,255,255,.98); --rim-mid:rgba(255,255,255,.35); --rim-lo:rgba(14,25,34,.22);
   --halo:rgba(238,242,245,.92);              /* map-label glow that keeps the clock readable */
+  /* one colour per route, in this order - checked for colour-blind separation on light and dark */
+  --route1:var(--course); --route2:#1f5fbf; --route3:#c8781a; --route4:#00889e;
 }
 @media (prefers-color-scheme:dark){
   :root:not([data-theme="light"]){
     --ground:#121b21; --water:#15303f; --park:#1c2a21; --edge:#22313b;
     --ink:#e6eef3; --muted:#93a7b3; --faint:#63798a;
     --course:#ff5a72; --accent:#3fd0e0;
-    --panel:#0d151a; --panel2:#16212a; --line:#233240;
+    --panel:#0f171d; --panel2:#1a252d; --fill-hi:#25323c; --line:#233240;
     --shadow:0 10px 30px rgba(0,0,0,.5), 0 2px 6px rgba(0,0,0,.4);
+    --lift:0 1px 3px rgba(0,0,0,.3), 0 6px 18px rgba(0,0,0,.35);
     --ok:#4cc98a; --warn:#e0a458;
     --glass-tint:rgba(190,228,252,.04); --tick:rgba(230,238,243,.6);
     --rim-hi:rgba(215,240,255,.75); --rim-mid:rgba(190,228,252,.22); --rim-lo:rgba(0,0,0,.45);
     --halo:rgba(14,22,28,.9);
+    --route2:#5b9cf0; --route3:#cf8c2c; --route4:#22aab8;
   }
 }
 :root[data-theme="dark"]{
   --ground:#121b21; --water:#15303f; --park:#1c2a21; --edge:#22313b;
   --ink:#e6eef3; --muted:#93a7b3; --faint:#63798a;
   --course:#ff5a72; --accent:#3fd0e0;
-  --panel:#0d151a; --panel2:#16212a; --line:#233240;
+  --panel:#0f171d; --panel2:#1a252d; --fill-hi:#25323c; --line:#233240;
   --shadow:0 10px 30px rgba(0,0,0,.5), 0 2px 6px rgba(0,0,0,.4);
+  --lift:0 1px 3px rgba(0,0,0,.3), 0 6px 18px rgba(0,0,0,.35);
   --ok:#4cc98a; --warn:#e0a458;
   --glass-tint:rgba(190,228,252,.04); --tick:rgba(230,238,243,.6);
   --rim-hi:rgba(215,240,255,.75); --rim-mid:rgba(190,228,252,.22); --rim-lo:rgba(0,0,0,.45);
   --halo:rgba(14,22,28,.9);
+  --route2:#5b9cf0; --route3:#cf8c2c; --route4:#22aab8;
 }
 
 *{box-sizing:border-box}
@@ -46,18 +58,24 @@ button{font:inherit;color:inherit;cursor:pointer}
 :focus-visible{outline:2px solid var(--accent); outline-offset:2px; border-radius:4px}
 
 /* minmax(0,...) so a long race name can't stretch the column past the screen */
-#app{position:fixed; inset:0; display:grid; grid-template-columns:minmax(0,1fr); grid-template-rows:auto 1fr; }
-@media(min-width:900px){ #app{grid-template-columns:minmax(0,1fr) 340px; grid-template-rows:auto 1fr} }
+#app{position:fixed; inset:0; display:grid; grid-template-columns:minmax(0,1fr); grid-template-rows:auto minmax(0,1fr) auto auto}
+.stage{grid-row:2; grid-column:1}
+.profile{grid-row:3; grid-column:1}
+.panel{grid-row:4; grid-column:1}
+@media(min-width:900px){
+  #app{grid-template-columns:minmax(0,1fr) 340px; grid-template-rows:auto minmax(0,1fr) auto}
+  .panel{grid-row:2 / 4; grid-column:2}
+}
 
 /* ---------- top bar ---------- */
 .topbar{
   grid-column:1/-1; display:flex; align-items:center; gap:12px;
-  padding:10px 14px; background:var(--panel); border-bottom:1px solid var(--line);
+  padding:10px 14px; background:var(--panel); box-shadow:var(--lift);
   z-index:6;
 }
 .brand{display:flex; flex-direction:column; line-height:1.1; margin-right:auto; min-width:0}
 .brand b{font-size:14px; font-weight:700; letter-spacing:-.01em; white-space:nowrap; overflow:hidden; text-overflow:ellipsis}
-.brand span{font-size:10.5px; color:var(--muted); text-transform:uppercase; letter-spacing:.1em; margin-top:2px;
+.brand span{font-size:12px; color:var(--muted); margin-top:2px;
   white-space:nowrap; overflow:hidden; text-overflow:ellipsis}
 .topbar .tbtn{flex:0 0 auto}
 .show-sm{display:none}
@@ -67,15 +85,16 @@ button{font:inherit;color:inherit;cursor:pointer}
   .hide-sm{display:none} .show-sm{display:inline}
 }
 .tbtn{
-  background:var(--panel2); border:1px solid var(--line); border-radius:999px;
+  background:var(--panel2); border:none; border-radius:999px;
   padding:8px 14px; font-size:13px; font-weight:600; display:flex; align-items:center; gap:6px;
+  transition:background-color .15s;
 }
-.tbtn:hover{border-color:var(--accent); color:var(--accent)}
-.tbtn.primary{background:var(--accent); border-color:var(--accent); color:#fff}
+.tbtn:hover{background:var(--fill-hi)}
+.tbtn.primary{background:var(--accent); color:#fff}
 .tbtn.primary:hover{filter:brightness(1.08); color:#fff}
 
 /* ---------- map stage ---------- */
-.stage{position:relative; overflow:hidden; background:var(--ground)}
+.stage{position:relative; overflow:hidden; background:var(--ground); container-type:size}
 #map{position:absolute; inset:0}
 /* km markers, pin and runners are drawn in screen pixels over the map; only the runners take taps */
 #overlay{position:absolute; inset:0; width:100%; height:100%; pointer-events:none; z-index:2; overflow:visible}
@@ -86,14 +105,14 @@ button{font:inherit;color:inherit;cursor:pointer}
 .empty-course{position:absolute; inset:0; z-index:4; display:grid; place-items:center; padding:16px; pointer-events:none}
 .empty-course .drop{
   pointer-events:auto; display:flex; flex-direction:column; align-items:center; gap:10px; text-align:center;
-  max-width:340px; padding:24px 22px; background:var(--panel); border:1.5px dashed var(--line);
-  border-radius:18px; box-shadow:var(--shadow); transition:border-color .15s;
+  max-width:340px; padding:24px 22px; background:var(--panel);
+  border-radius:18px; box-shadow:var(--shadow); transition:background-color .15s;
 }
 .empty-course .drop b{font-size:16px; letter-spacing:-.01em}
 .empty-course .drop span{font-size:12.5px; color:var(--muted); line-height:1.5}
 .empty-course .drop .tbtn{margin-top:4px}
 .empty-course .err{font-size:12px; color:#c0392b; min-height:1em}
-.stage.dropping .drop{border-color:var(--accent)}
+.stage.dropping .drop{background:var(--sel)}
 
 /* runner markers */
 .rm{cursor:pointer}
@@ -108,7 +127,7 @@ button{font:inherit;color:inherit;cursor:pointer}
 .pin{fill:var(--accent); stroke:var(--ground); stroke-width:2}
 /* ---------- the bezel ---------- */
 .dialwrap{
-  --dsz:min(78vw, 42vh, 360px);
+  --dsz:min(78cqw, 72cqh, 360px);           /* fits the map box, which shrinks when the profile opens */
   position:absolute; left:calc(50% - var(--dsz)/2); top:calc(56% - var(--dsz)/2);
   width:var(--dsz); aspect-ratio:1; z-index:3;
   touch-action:none; -webkit-user-select:none; user-select:none;
@@ -146,68 +165,198 @@ button{font:inherit;color:inherit;cursor:pointer}
   align-items:center; justify-content:center; pointer-events:none; gap:3px;
 }
 .clock{
+  pointer-events:auto; cursor:pointer; background:none; border:none; padding:2px 6px; border-radius:10px;
   font-family:"Chivo Mono",ui-monospace,monospace; font-weight:400;
   font-size:calc(var(--dsz) * .17); letter-spacing:-.03em; line-height:1;
   color:var(--ink); font-variant-numeric:tabular-nums;
   text-shadow:0 0 2px var(--halo), 0 0 8px var(--halo), 0 0 16px var(--halo);
 }
 .clocksub{
-  font-size:9.5px; text-transform:uppercase; letter-spacing:.16em; font-weight:600;
+  font-size:12px; font-weight:600;
   color:var(--muted); text-align:center; text-shadow:0 0 2px var(--halo), 0 0 6px var(--halo);
 }
 .nowbtn{
   pointer-events:auto; position:absolute; left:50%; bottom:-2px; transform:translate(-50%,50%);
-  background:var(--panel2); border:1px solid var(--line); color:var(--muted);
-  border-radius:999px; padding:6px 15px; font-size:10.5px; font-weight:700;
-  letter-spacing:.13em; text-transform:uppercase; box-shadow:var(--shadow); z-index:4;
+  background:var(--panel); border:none; color:var(--ink);
+  border-radius:999px; padding:6px 16px; font-size:12.5px; font-weight:600;
+  box-shadow:var(--lift); z-index:4;
 }
-.nowbtn[data-live="1"]{background:var(--accent); border-color:var(--accent); color:#fff}
-.nowbtn:disabled{opacity:.42; cursor:default; background:var(--panel2); border-color:var(--line); color:var(--faint)}
+.nowbtn[data-live="1"]{background:var(--accent); color:#fff}
+.nowbtn:disabled{cursor:default; color:var(--faint)}
 .hint{
-  position:absolute; left:50%; top:12px; transform:translateX(-50%); width:max-content; max-width:calc(100% - 32px);
+  position:absolute; left:50%; top:12px; transform:translateX(-50%); width:max-content; max-width:calc(100% - 128px);
   padding:5px 11px; border-radius:999px; background:var(--panel); box-shadow:var(--shadow);
   font-size:11px; color:var(--muted); text-align:center; pointer-events:none;
   z-index:3; opacity:.85; transition:opacity .4s;
 }
 .hint.gone{opacity:0}
+.stage.multi .hint{top:54px}
+
+/* ---------- map tools: style, dial, elevation ---------- */
+.mapctl, .zoomctl{
+  position:absolute; right:12px; z-index:4;
+  display:flex; flex-direction:column; background:var(--panel);
+  border-radius:12px; overflow:hidden; box-shadow:var(--lift);
+}
+.mapctl{top:12px}
+.mapctl button{background:transparent; border:none; width:38px; height:36px; color:var(--ink); display:grid; place-items:center; padding:0}
+.mapctl svg{width:19px; height:19px; fill:none; stroke:currentColor; stroke-width:1.7; stroke-linecap:round; stroke-linejoin:round}
+.mapctl button:hover{background:var(--panel2)}
+.mapctl button[aria-pressed="true"], .mapctl button[aria-expanded="true"]{color:var(--accent); background:var(--sel)}
+.mapctl button:disabled{color:var(--faint); cursor:default; background:transparent}
+.stylemenu{
+  position:absolute; top:12px; right:58px; z-index:7; width:min(270px, calc(100% - 72px));
+  background:var(--panel); border-radius:14px; box-shadow:var(--shadow);
+  padding:6px; display:flex; flex-direction:column; gap:2px; max-height:calc(100% - 24px); overflow-y:auto;
+}
+.smhead{padding:6px 8px 4px; font-size:13px; font-weight:600}
+.stylemenu button{display:flex; align-items:center; gap:10px; padding:7px 8px; border:none; border-radius:10px;
+  background:none; text-align:left}
+.stylemenu button:hover{background:var(--panel2)}
+.stylemenu button[aria-checked="true"]{background:var(--sel)}
+.stylemenu b{display:block; font-size:12.5px; font-weight:600}
+.stylemenu small{display:block; font-size:11px; color:var(--muted); line-height:1.3; margin-top:1px}
+.sw{flex:0 0 auto; width:34px; height:34px; border-radius:8px}
+.sw-auto{background:linear-gradient(135deg, #eef1f3 0 50%, #1b262e 50% 100%)}
+.sw-streets{background:radial-gradient(circle at 70% 30%, #a9d3a0 0 22%, transparent 23%), linear-gradient(160deg, #f5eedf 0 55%, #a7cbe0 56%), #f5eedf}
+.sw-light{background:linear-gradient(160deg, #f3f4f5 0 60%, #d5dee4 61%)}
+.sw-dark{background:linear-gradient(160deg, #262d33 0 60%, #16202a 61%)}
+.sw-topo{background:repeating-radial-gradient(circle at 35% 60%, #e9e3cf 0 4px, #c9b98e 4.5px 5.5px), #e9e3cf}
+.sw-satellite{background:radial-gradient(circle at 30% 30%, #6d7f45 0 25%, transparent 26%), radial-gradient(circle at 75% 70%, #3f5a32 0 30%, transparent 31%), linear-gradient(135deg, #8a8a5c, #4f6340)}
+
+/* the small clock that stands in for the dial while it is hidden. The pill holds only
+   fixed-width things, so it never changes size; the status line sits above it, on the map */
+.miniclock{
+  position:absolute; left:50%; bottom:14px; transform:translateX(-50%); z-index:4;
+  display:flex; flex-direction:column; align-items:center; gap:5px; pointer-events:none;
+}
+.msub{
+  font-size:12px; font-weight:600; color:var(--muted);
+  white-space:nowrap; text-shadow:0 0 2px var(--halo), 0 0 6px var(--halo), 0 0 10px var(--halo);
+}
+.mpill{
+  pointer-events:auto; display:flex; align-items:center; gap:2px; padding:4px; border-radius:999px;
+  background:var(--panel); box-shadow:var(--lift);
+}
+.mpill > button:not(.nowbtn):not(.mtime){width:34px; height:34px; border-radius:50%; border:none; background:none;
+  font-size:22px; line-height:1; color:var(--ink); display:grid; place-items:center; padding:0 0 3px; touch-action:none}
+.mpill > button:not(.nowbtn):not(.mtime):hover{background:var(--panel2)}
+.mtime{flex:0 0 auto; width:76px; height:34px; padding:0; border:none; border-radius:10px; background:none; color:var(--ink); text-align:center; font-family:"Chivo Mono",ui-monospace,monospace; font-weight:400; font-size:22px;
+  letter-spacing:-.03em; font-variant-numeric:tabular-nums}
+.mpill .nowbtn{position:static; transform:none; box-shadow:none; margin-left:4px; background:var(--panel2)}
+.mpill .nowbtn[data-live="1"]{background:var(--accent)}
+
+/* which route the km markers and profile follow, when there are several */
+.routekey{
+  position:absolute; left:12px; top:12px; z-index:4; display:flex; flex-wrap:wrap; gap:4px; max-width:calc(100% - 80px);
+}
+.routekey button{
+  display:flex; align-items:center; gap:6px; padding:5px 11px 5px 8px; border-radius:999px;
+  background:var(--panel); border:none; box-shadow:var(--lift);
+  font-size:12.5px; font-weight:600; color:var(--muted);
+}
+.routekey button i{width:14px; height:3px; border-radius:2px}
+.routekey button[aria-pressed="true"]{color:var(--panel); background:var(--ink)}
+.hov{fill:var(--panel2); stroke:var(--ink); stroke-width:2.5}
+.rtag{display:inline-flex; align-items:center; gap:4px; margin-left:4px; font-size:11.5px; font-weight:500;
+  color:var(--muted); font-family:Archivo,sans-serif; vertical-align:1px}
+.rtag i{width:10px; height:3px; border-radius:2px}
+.lkey{display:inline-block; width:14px; height:3px; border-radius:2px; margin-right:5px; vertical-align:3px}
+
+/* ---------- elevation profile ---------- */
+.profile{
+  background:var(--panel); z-index:5;
+  display:flex; flex-direction:column; height:150px; padding:6px 12px 2px;
+}
+@media(max-width:899px){ .profile{height:122px; padding:4px 10px 0} }
+.prof-head{display:flex; align-items:center; gap:12px; min-height:22px; font-size:12px; color:var(--muted)}
+.prof-title{font-size:13px; font-weight:600; color:var(--ink)}
+.prof-name{color:var(--ink); font-weight:600; white-space:nowrap; overflow:hidden; text-overflow:ellipsis}
+.prof-stats{display:flex; gap:12px; font-family:"Chivo Mono",monospace; font-size:11px; font-variant-numeric:tabular-nums; white-space:nowrap}
+.prof-stats b{color:var(--ink); font-weight:600}
+.prof-x{margin-left:auto; background:none; border:none; width:26px; height:22px; font-size:18px; line-height:1; color:var(--muted); padding:0}
+.prof-x:hover{color:var(--accent)}
+.prof-body{position:relative; flex:1; min-height:0}
+#profSvg{position:absolute; inset:0; width:100%; height:100%; display:block; overflow:visible; touch-action:none; cursor:crosshair}
+#profSvg:focus-visible{outline-offset:-2px}
+.pgrid{stroke:var(--line); stroke-width:1; shape-rendering:crispEdges}
+.paxis{fill:var(--muted); font:500 10px "Chivo Mono",monospace; font-variant-numeric:tabular-nums}
+.ppin{stroke:var(--accent); stroke-width:1.5}
+.pcross{stroke:var(--ink); stroke-width:1; opacity:.55}
+.pdot{stroke:var(--panel); stroke-width:2}
+.prm circle{stroke:var(--panel); stroke-width:2}
+.prm text, .pspot text{font:700 7.5px Archivo,sans-serif; text-anchor:middle; dominant-baseline:central; fill:#fff}
+.prm.wait{opacity:.42}
+.prm.sel circle{stroke:var(--accent); stroke-width:2.5}
+.pspot circle{fill:var(--ink); stroke:var(--panel); stroke-width:2}
+.pspot text{fill:var(--ground); font-size:8.5px}
+.pspot.sel circle{fill:var(--accent)}
+.pspot.sel text{fill:#fff}
+.prof-tip{
+  position:absolute; top:-2px; padding:3px 8px; border-radius:7px; pointer-events:none; white-space:nowrap;
+  background:var(--panel); box-shadow:var(--shadow);
+  font:500 11px "Chivo Mono",monospace; font-variant-numeric:tabular-nums; color:var(--muted);
+}
+.prof-tip b{color:var(--ink); font-weight:600}
+.prof-empty{position:absolute; inset:0; display:flex; flex-direction:column; align-items:center; justify-content:center; gap:2px;
+  font-size:12.5px; color:var(--muted); text-align:center}
+.prof-empty small{font-size:10.5px; color:var(--faint)}
+
+/* ---------- routes in the course form ---------- */
+.rtlist{display:flex; flex-direction:column; gap:8px; margin-bottom:6px}
+.rtrow{display:grid; grid-template-columns:auto 1fr 1fr auto; gap:6px 8px; align-items:center;
+  padding:10px; border-radius:12px; background:var(--panel2)}
+.rtrow input, .rtrow select{font-size:13.5px; padding:7px 9px; background:var(--panel)}
+.rtrow.removed{opacity:.6}
+.rtrow.removed input{text-decoration:line-through}
+.rtdot{width:12px; height:12px; border-radius:50%}
+.rtx{width:28px; height:28px; border-radius:50%; border:none; background:var(--panel); padding:0; font-size:15px; line-height:1; color:var(--muted)}
+.rtx:hover{background:color-mix(in srgb, #c0392b 12%, var(--panel)); color:#c0392b}
+.rtmeta{grid-column:2 / -1; font-size:11px; color:var(--muted); font-family:"Chivo Mono",monospace}
+.rtmeta b{font-family:Archivo,sans-serif; color:var(--accent)}
+.rtrow .note{grid-column:2 / -1}
+@media(max-width:479px){
+  .rtrow{grid-template-columns:auto 1fr auto}
+  .rtrow > :nth-child(4){grid-column:3; grid-row:1}
+  .rtrow select{grid-column:2; grid-row:2}
+}
 
 /* ---------- side / bottom panel ---------- */
 .panel{
-  background:var(--panel); border-left:1px solid var(--line);
+  background:var(--panel);
   display:flex; flex-direction:column; min-height:0; z-index:5;
 }
 .panel h2{
-  margin:0; padding:12px 14px 8px; font-size:10.5px; text-transform:uppercase;
-  letter-spacing:.13em; color:var(--muted); font-weight:700;
+  margin:0; padding:12px 12px 10px; font-size:13px; color:var(--muted); font-weight:600;
   display:flex; align-items:center; gap:8px;
 }
 .panel h2 button{margin-left:auto; background:none; border:none; color:var(--accent);
-  font-size:11px; font-weight:700; letter-spacing:.04em; text-transform:none; padding:2px 4px}
-.panel h2 .tabs{display:flex; gap:16px}
+  font-size:13px; font-weight:600; padding:4px 6px; border-radius:8px}
+.panel h2 .tabs{display:flex; gap:4px}
 .panel h2 .tabs button{
-  margin:0; padding:3px 0; border-radius:0; border-bottom:2px solid transparent;
-  color:var(--muted); font-size:10.5px; letter-spacing:.13em; text-transform:uppercase;
+  margin:0; padding:6px 12px; border-radius:999px; color:var(--muted); font-size:13px; font-weight:600;
 }
-.panel h2 .tabs button[aria-selected="true"]{color:var(--ink); border-bottom-color:var(--accent)}
-.count{display:inline-block; min-width:16px; padding:1px 5px; margin-left:3px; border-radius:999px;
-  background:var(--accent); color:#fff; font-size:9.5px; letter-spacing:0; text-align:center}
+.panel h2 .tabs button:hover{color:var(--ink)}
+.panel h2 .tabs button[aria-selected="true"]{color:var(--ink); background:var(--panel2)}
+.count{display:inline-block; min-width:17px; padding:1px 5px; margin-left:4px; border-radius:999px;
+  background:var(--accent); color:#fff; font-size:10.5px; text-align:center}
 .count:empty{display:none}
-.rlist{overflow-y:auto; padding:0 10px 14px; display:flex; flex-direction:column; gap:7px; min-height:0}
+.rlist{overflow-y:auto; padding:0 10px 14px; display:flex; flex-direction:column; gap:6px; min-height:0}
 
 /* ---------- my plan ---------- */
 .scard{
-  background:var(--panel2); border:1px solid var(--line); border-radius:12px;
-  padding:10px 11px; display:grid; grid-template-columns:auto 1fr auto; gap:8px 10px;
-  align-items:center; cursor:pointer; transition:border-color .15s;
+  background:var(--panel2); border-radius:14px;
+  padding:11px 12px; display:grid; grid-template-columns:auto 1fr auto; gap:8px 10px;
+  align-items:center; cursor:pointer; transition:background-color .15s;
 }
-.scard:hover{border-color:var(--accent)}
-.scard.sel{border-color:var(--accent); box-shadow:inset 0 0 0 1px var(--accent)}
+.scard:hover{background:var(--fill-hi)}
+.scard.sel{background:var(--sel)}
 .snum{width:30px; height:30px; border-radius:50%; display:grid; place-items:center;
   background:var(--ink); color:var(--ground); font-size:12px; font-weight:700}
 .scard.sel .snum{background:var(--accent); color:#fff}
 .spass{grid-column:1/-1; display:flex; flex-wrap:wrap; gap:5px}
 .pp{display:inline-flex; align-items:center; gap:5px; padding:2px 8px 2px 2px; border-radius:999px;
-  background:var(--panel); border:1px solid var(--line);
+  background:var(--panel);
   font-family:"Chivo Mono",monospace; font-size:11px; font-variant-numeric:tabular-nums}
 .pp i{width:18px; height:18px; border-radius:50%; display:grid; place-items:center;
   font:700 8px Archivo,sans-serif; font-style:normal; color:#fff}
@@ -216,14 +365,6 @@ button{font:inherit;color:inherit;cursor:pointer}
 .swarn{grid-column:1/-1; font-size:11.5px; font-weight:600; color:var(--warn)}
 .sedit{grid-column:1/-1; justify-self:start; background:none; border:none; padding:0;
   color:var(--accent); font-size:11px; font-weight:700}
-.travel{display:flex; align-items:center; justify-content:space-between; gap:10px;
-  margin-left:25px; padding:3px 4px 3px 14px; border-left:2px dashed var(--line);
-  font-size:11px; color:var(--muted)}
-.travel b{flex:0 0 auto; font-size:10px; letter-spacing:.08em; text-transform:uppercase}
-.travel.ok b{color:var(--ok)}
-.travel.tight b{color:var(--warn)}
-.travel.short b{color:#c0392b}
-.plan-foot{padding:4px 8px; font-size:10.5px; color:var(--faint); text-align:center}
 .lbl.warn, .note.warn{color:var(--warn)}
 
 /* numbered spot pins on the map */
@@ -232,15 +373,15 @@ button{font:inherit;color:inherit;cursor:pointer}
 .spot.sel .sdot{fill:var(--accent)}
 .spot .snumt{fill:var(--ground); font:700 11px Archivo,sans-serif; text-anchor:middle; dominant-baseline:central}
 .spot.sel .snumt{fill:#fff}
-.spot .stag{fill:var(--panel2); stroke:var(--line)}
+.spot .stag{fill:var(--panel)}
 .spot .stimet{fill:var(--ink); font:600 10px "Chivo Mono",monospace; text-anchor:middle; dominant-baseline:central}
 .rcard{
-  background:var(--panel2); border:1px solid var(--line); border-radius:12px;
-  padding:10px 11px; display:grid; grid-template-columns:auto 1fr auto; gap:10px;
-  align-items:center; cursor:pointer; transition:border-color .15s;
+  background:var(--panel2); border-radius:14px;
+  padding:11px 12px; display:grid; grid-template-columns:auto 1fr auto; gap:10px;
+  align-items:center; cursor:pointer; transition:background-color .15s;
 }
-.rcard:hover{border-color:var(--accent)}
-.rcard.sel{border-color:var(--accent); box-shadow:inset 0 0 0 1px var(--accent)}
+.rcard:hover{background:var(--fill-hi)}
+.rcard.sel{background:var(--sel)}
 .chip{
   width:30px; height:30px; border-radius:50%; display:grid; place-items:center;
   font-size:11px; font-weight:700; color:#fff; letter-spacing:-.02em;
@@ -250,31 +391,19 @@ button{font:inherit;color:inherit;cursor:pointer}
   font-variant-numeric:tabular-nums; margin-top:1px}
 .rdist{font-family:"Chivo Mono",monospace; font-size:15px; font-weight:600;
   font-variant-numeric:tabular-nums; text-align:right; line-height:1.1}
-.rdist small{display:block; font-size:9px; font-weight:600; letter-spacing:.1em;
-  text-transform:uppercase; color:var(--muted); font-family:Archivo,sans-serif; margin-top:2px}
-.bar{grid-column:1/-1; height:3px; background:var(--line); border-radius:2px; overflow:hidden}
+.rdist small{display:block; font-size:11px; font-weight:500;
+  color:var(--muted); font-family:Archivo,sans-serif; margin-top:2px}
+.bar{grid-column:1/-1; height:3px; background:var(--fill-hi); border-radius:2px; overflow:hidden}
 .bar i{display:block; height:100%; border-radius:2px}
 .empty{padding:22px 16px; text-align:center; color:var(--muted); font-size:12.5px; line-height:1.6}
 
-@media(max-width:899px){
-  #app{grid-template-rows:auto 1fr auto}
-  .panel{
-    border-left:none; border-top:1px solid var(--line);
-    max-height:38vh; border-radius:16px 16px 0 0; box-shadow:var(--shadow);
-  }
-  .rlist{max-height:calc(38vh - 40px)}
-}
-.zoomctl{
-  position:absolute; right:12px; bottom:40px; z-index:4;          /* clears the map attribution */
-  display:flex; flex-direction:column; gap:1px; background:var(--line);
-  border:1px solid var(--line); border-radius:11px; overflow:hidden; box-shadow:var(--shadow);
-}
+.zoomctl{bottom:40px}          /* clears the map attribution */
 .zoomctl button{
-  background:var(--panel2); border:none; width:38px; height:36px; color:var(--ink);
+  background:transparent; border:none; width:38px; height:36px; color:var(--ink);
   font-size:17px; font-weight:600; line-height:1; display:grid; place-items:center;
 }
-.zoomctl button:hover{color:var(--accent)}
-.zoomctl button.fit{font-size:9px; font-weight:700; letter-spacing:.08em}
+.zoomctl button:hover{background:var(--panel2)}
+.zoomctl button.fit{font-size:11.5px; font-weight:600}
 .zoomctl button:disabled{color:var(--faint); cursor:default}
 .maplibregl-ctrl-attrib{font-size:10px}
 .tbtn.round{width:34px; height:34px; padding:0; justify-content:center; font-weight:700}
@@ -294,10 +423,10 @@ button{font:inherit;color:inherit;cursor:pointer}
 }
 .tour-card{
   position:fixed; width:min(320px, calc(100vw - 24px)); pointer-events:auto;
-  background:var(--panel); border:1px solid var(--line); border-radius:16px;
+  background:var(--panel); border-radius:16px;
   padding:14px 16px 12px; box-shadow:var(--shadow); transition:top .25s ease, left .25s ease;
 }
-.tour-step{font-size:10px; font-weight:700; letter-spacing:.13em; text-transform:uppercase; color:var(--accent)}
+.tour-step{font-size:12px; font-weight:600; color:var(--accent)}
 .tour-card h4{margin:4px 0; font-size:15.5px; letter-spacing:-.01em}
 .tour-card p{margin:0 0 12px; font-size:12.5px; line-height:1.5; color:var(--muted)}
 .tour-actions{display:flex; align-items:center; gap:8px}
@@ -310,57 +439,146 @@ button{font:inherit;color:inherit;cursor:pointer}
 @media(min-width:640px){ .scrim{align-items:center} }
 .modal{
   background:var(--panel); width:100%; max-width:440px; max-height:88vh; overflow-y:auto;
-  border-radius:18px 18px 0 0; padding:18px 18px 22px; box-shadow:var(--shadow);
-  border:1px solid var(--line);
+  border-radius:20px 20px 0 0; padding:20px 18px 22px; box-shadow:var(--shadow);
 }
-@media(min-width:640px){ .modal{border-radius:18px} }
+@media(min-width:640px){ .modal{border-radius:20px} }
 .modal h3{margin:0 0 3px; font-size:17px; letter-spacing:-.01em}
 .modal p.sub{margin:0 0 16px; font-size:12.5px; color:var(--muted); line-height:1.5}
 .field{display:flex; flex-direction:column; gap:5px; margin-bottom:13px}
-.field label{font-size:10.5px; text-transform:uppercase; letter-spacing:.12em;
-  font-weight:700; color:var(--muted)}
+.field label{font-size:13px; font-weight:600; color:var(--ink)}
 .field input, .field select, .field textarea{
-  font:inherit; font-size:15px; padding:10px 12px; border-radius:9px;
-  border:1px solid var(--line); background:var(--panel2); color:var(--ink); width:100%;
+  font:inherit; font-size:15px; padding:11px 12px; border-radius:10px;
+  border:none; background:var(--panel2); color:var(--ink); width:100%;
 }
-.field input:focus, .field select:focus{outline:none; border-color:var(--accent)}
+/* focus is the one place a ring stays - it tells keyboard users where they are */
+.field input:focus, .field select:focus, .field textarea:focus{outline:none; box-shadow:0 0 0 2px var(--accent)}
 .field .note{font-size:11px; color:var(--muted); line-height:1.45}
 .field textarea{font-family:"Chivo Mono",monospace; font-size:11px; min-height:82px; resize:vertical}
 .two{display:grid; grid-template-columns:1fr 1fr; gap:11px}
-.seg{display:grid; grid-template-columns:1fr 1fr; gap:0; border:1px solid var(--line);
-  border-radius:9px; overflow:hidden; background:var(--panel2)}
-.seg button{background:none; border:none; padding:9px 6px; font-size:12px; font-weight:600; color:var(--muted)}
+.seg{display:grid; grid-template-columns:1fr 1fr; gap:3px; padding:3px;
+  border-radius:12px; background:var(--panel2)}
+.seg button{background:none; border:none; border-radius:9px; padding:8px 6px; font-size:13px; font-weight:600; color:var(--muted)}
 .seg button[aria-pressed="true"]{background:var(--accent); color:#fff}
 .swatches{display:flex; gap:7px; flex-wrap:wrap}
-.swatches button{width:26px; height:26px; border-radius:50%; border:2px solid transparent; padding:0}
-.swatches button[aria-pressed="true"]{border-color:var(--ink)}
+.swatches button{width:26px; height:26px; border-radius:50%; border:none; padding:0}
+.swatches button[aria-pressed="true"]{box-shadow:0 0 0 2px var(--panel), 0 0 0 4px var(--ink)}
 .actions{display:flex; gap:9px; margin-top:6px}
 .actions .tbtn{flex:1; justify-content:center; padding:11px}
-.danger{color:#c0392b; border-color:transparent; background:none; font-size:12px; font-weight:600;
-  padding:9px; margin-top:2px; width:100%; border:1px solid var(--line); border-radius:9px}
-.danger:hover{border-color:#c0392b}
+.danger{color:#c0392b; border:none; background:color-mix(in srgb, #c0392b 7%, var(--panel)); font-size:13px; font-weight:600;
+  padding:11px; margin-top:8px; width:100%; border-radius:999px}
+.danger:hover{background:color-mix(in srgb, #c0392b 13%, var(--panel))}
 
 /* detail card */
-.splits{display:flex; flex-direction:column; gap:1px; margin-top:4px;
-  border:1px solid var(--line); border-radius:9px; overflow:hidden; background:var(--line)}
-.split{display:grid; grid-template-columns:52px 1fr auto; gap:8px; padding:7px 11px;
+.splits{display:flex; flex-direction:column; gap:2px; margin-top:4px; border-radius:12px; overflow:hidden}
+.split{display:grid; grid-template-columns:52px 1fr auto; gap:8px; padding:8px 12px;
   background:var(--panel2); font-size:12.5px; align-items:center}
 .split.past{color:var(--faint)}
-.split.next{background:color-mix(in srgb, var(--accent) 12%, var(--panel2))}
+.split.next{background:var(--sel)}
 .split b{font-family:"Chivo Mono",monospace; font-weight:600; font-variant-numeric:tabular-nums}
-.split .lbl{font-size:10.5px; color:var(--muted); text-transform:uppercase; letter-spacing:.08em}
+.split .lbl{font-size:12.5px; color:var(--muted)}
+.split .legp{font-family:"Chivo Mono",monospace; font-size:11px; color:var(--muted); font-variant-numeric:tabular-nums}
+.split.past .legp{color:var(--faint)}
 .statline{display:flex; gap:8px; flex-wrap:wrap; margin:2px 0 14px}
-.stat{flex:1; min-width:88px; background:var(--panel2); border:1px solid var(--line);
-  border-radius:10px; padding:9px 11px}
-.stat span{display:block; font-size:9.5px; text-transform:uppercase; letter-spacing:.11em;
-  color:var(--muted); font-weight:700; margin-bottom:3px}
-.stat b{font-family:"Chivo Mono",monospace; font-size:18px; font-weight:600;
+.stat{flex:1; min-width:88px; background:var(--panel2); border-radius:12px; padding:10px 12px}
+.stat span{display:block; font-size:12px; color:var(--muted); font-weight:500; margin-bottom:3px}
+.stat b{font-family:"Chivo Mono",monospace; font-size:18px; font-weight:600; white-space:nowrap;
   font-variant-numeric:tabular-nums; letter-spacing:-.02em}
-.pill{display:inline-block; padding:3px 9px; border-radius:999px; font-size:10px;
-  font-weight:700; text-transform:uppercase; letter-spacing:.1em}
+.stat b small{font-size:12px; font-weight:500; color:var(--muted); letter-spacing:0}
+.pill{display:inline-block; padding:3px 10px; border-radius:999px; font-size:12px; font-weight:600}
 .pill.run{background:color-mix(in srgb, var(--ok) 18%, transparent); color:var(--ok)}
 .pill.wait{background:color-mix(in srgb, var(--warn) 18%, transparent); color:var(--warn)}
 .pill.done{background:color-mix(in srgb, var(--muted) 18%, transparent); color:var(--muted)}
 .diagline{font-family:"Chivo Mono",monospace; font-size:10px; line-height:1.6; color:var(--faint);
-  margin-top:8px; padding-top:8px; border-top:1px dashed var(--line); word-break:break-word}
+  margin-top:8px; padding-top:8px; word-break:break-word}
 @media(prefers-reduced-motion:reduce){ *{transition:none !important; animation:none !important} }
+
+/* =====================================================================
+   Phones. Most people use this out on the course, one-handed, in daylight.
+   ===================================================================== */
+.narrow-only, .sheet-handle{display:none}
+.mapctl .fillme{fill:currentColor}
+#moreBtn svg{width:18px; height:18px; fill:currentColor}
+/* your own position on the map */
+.me-acc{fill:#1f6feb; fill-opacity:.12; stroke:#1f6feb; stroke-opacity:.35; stroke-width:1}
+.me-dot{fill:#1f6feb; stroke:#fff; stroke-width:3}
+.menu-list{display:flex; flex-direction:column; gap:8px; margin-top:4px}
+.menu-list button{display:flex; flex-direction:column; align-items:flex-start; gap:2px; text-align:left;
+  padding:13px 14px; border-radius:14px; border:none; background:var(--panel2)}
+.menu-list button:hover{background:var(--fill-hi)}
+.menu-list b{font-size:15px}
+.menu-list small{font-size:12px; color:var(--muted)}
+
+@media(max-width:899px){
+  .panel{
+    border-radius:18px 18px 0 0; box-shadow:var(--shadow);
+    max-height:40dvh; padding-bottom:env(safe-area-inset-bottom);
+  }
+  /* the list is a sheet: drag or tap the handle to fold it down to its tabs and give the map the room */
+  .sheet-handle{display:flex; justify-content:center; align-items:center; width:100%; height:26px; padding:0;
+    border:none; background:none; touch-action:none; cursor:grab}
+  .sheet-handle i{width:40px; height:5px; border-radius:3px; background:var(--fill-hi)}
+  .panel h2{padding-top:2px; touch-action:none}
+  .panel.collapsed .rlist{display:none}
+  .panel.collapsed h2{padding-bottom:10px}
+  .rlist{min-height:0}
+}
+@media(max-width:599px){
+  .wide-only{display:none !important}
+  .narrow-only{display:flex}
+  .topbar .tbtn.round#moreBtn{width:40px; height:40px}
+  .topbar{padding-top:max(10px, env(safe-area-inset-top))}
+  /* with a course loaded the race is the title; the app name can go */
+  #app.has-course .brand b{display:none}
+  #app.has-course .brand span{font-size:15px; font-weight:700; color:var(--ink); text-transform:none; letter-spacing:-.01em; margin:0}
+}
+.topbar{padding-left:max(14px, env(safe-area-inset-left)); padding-right:max(14px, env(safe-area-inset-right))}
+.mapctl, .zoomctl{right:max(12px, env(safe-area-inset-right))}
+.routekey{left:max(12px, env(safe-area-inset-left))}
+
+/* fingers, not mouse pointers: everything tappable gets at least ~40px */
+@media(pointer:coarse){
+  .mapctl button, .zoomctl button{width:44px; height:42px}
+  .mapctl svg{width:21px; height:21px}
+  .panel h2 .tabs button{padding:10px 14px; font-size:14px}
+  .panel h2 #clearBtn{padding:10px 8px; font-size:14px}
+  .sedit{padding:8px 0; font-size:12px}
+  .prof-x{width:40px; height:34px; font-size:22px}
+  .rtx{width:36px; height:36px}
+  .linkbtn{padding:9px 4px}
+  .routekey button{padding:8px 13px 8px 10px; font-size:12.5px}
+  .mpill > button:not(.nowbtn):not(.mtime){width:44px; height:44px; font-size:26px}
+  .nowbtn{padding:9px 16px}
+  .swatches button{width:32px; height:32px}
+  .seg button{padding:12px 6px}
+  .stylemenu button{padding:10px 8px}
+  /* bigger type for reading in sunlight */
+  .rname{font-size:14.5px}
+  .rmeta, .pp{font-size:12px}
+  .rdist{font-size:17px}
+}
+
+/* a phone on its side: the list goes beside the map, like on a computer */
+@media(orientation:landscape) and (max-height:540px){
+  #app{grid-template-columns:minmax(0,1fr) min(300px, 40vw); grid-template-rows:auto minmax(0,1fr) auto}
+  .panel{grid-row:2 / 4; grid-column:2; max-height:none; border-radius:0; box-shadow:none;
+    padding-right:env(safe-area-inset-right)}
+  .panel.collapsed .rlist{display:flex}
+  .sheet-handle{display:none}
+  .topbar{padding-top:6px; padding-bottom:6px}
+  .profile{height:96px}
+  .wide-only{display:flex !important}
+  .narrow-only{display:none}
+  .zoomctl{bottom:34px}
+}
+/* not enough height for both control stacks with finger-sized buttons: pinch does the zooming */
+@media(orientation:landscape) and (max-height:540px) and (pointer:coarse){
+  #zIn, #zOut{display:none !important}
+}
+/* a new group in a form starts with space, not a rule */
+.field.group{margin-top:22px}
+
+/* tapping either clock swaps dial and small clock: the time itself morphs between the two */
+.clock, .mtime{view-transition-name:race-clock}
+.mtime:hover{background:var(--panel2)}
+::view-transition-group(race-clock){animation-duration:.32s; animation-timing-function:cubic-bezier(.2,.8,.2,1)}
+::view-transition-old(root), ::view-transition-new(root){animation-duration:.22s}

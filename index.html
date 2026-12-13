@@ -18,9 +18,12 @@
       <b>Race Spectator</b>
       <span id="raceLine">Upload a course to start</span>
     </div>
-    <button class="tbtn round" id="helpBtn" title="How it works" aria-label="How it works">?</button>
-    <button class="tbtn" id="courseBtn" title="Race details or a new GPX">Course</button>
-    <button class="tbtn" id="shareBtn" title="Share or load a crew list">Crew</button>
+    <button class="tbtn round wide-only" id="helpBtn" title="How it works" aria-label="How it works">?</button>
+    <button class="tbtn wide-only" id="courseBtn" title="Race details or a new GPX">Course</button>
+    <button class="tbtn wide-only" id="shareBtn" title="Share or load a crew list">Crew</button>
+    <button class="tbtn round narrow-only" id="moreBtn" title="Course, crew and help" aria-label="Course, crew and help">
+      <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="5" cy="12" r="1.8"/><circle cx="12" cy="12" r="1.8"/><circle cx="19" cy="12" r="1.8"/></svg>
+    </button>
     <button class="tbtn primary" id="addBtn"><span class="hide-sm">Add runner</span><span class="show-sm">+ Runner</span></button>
   </header>
 
@@ -30,19 +33,21 @@
       <g id="gKm"></g>
       <g id="gSpots"></g>
       <g id="gPin"></g>
+      <g id="gHover"></g>
+      <g id="gMe"></g>
       <g id="gRunners"></g>
     </svg>
 
     <div class="empty-course" id="emptyCourse">
       <div class="drop">
         <b>Drop a GPX file to start</b>
-        <span>Your race course, exported from Strava, Garmin or the race website. It stays on this device.</span>
+        <span>Your race course, exported from Strava, Garmin or the race website. Got a marathon and a half? Drop both. They stay on this device.</span>
         <button class="tbtn primary" id="pickGpx">Choose GPX file</button>
         <button class="linkbtn" id="trySample">or try a sample race</button>
         <div class="err" id="gpxErr" role="alert"></div>
       </div>
     </div>
-    <input type="file" id="gpxFile" accept=".gpx,application/gpx+xml" hidden>
+    <input type="file" id="gpxFile" accept=".gpx,application/gpx+xml" multiple hidden>
 
     <div class="dialwrap" id="dialwrap">
       <div class="glass" aria-hidden="true">
@@ -55,21 +60,64 @@
         <circle class="grab" id="grab" cx="100" cy="100" r="85" stroke-width="34" tabindex="0"></circle>
       </svg>
       <div class="readout">
-        <div class="clock" id="clock">06:30</div>
+        <button class="clock" id="clock" title="Shrink to a small clock" aria-label="Shrink the dial to a small clock">06:30</button>
         <div class="clocksub" id="clocksub">Turn the bezel</div>
       </div>
       <button class="nowbtn" id="nowBtn" data-live="0">Now</button>
     </div>
 
+    <div class="miniclock" id="miniClock" hidden>
+      <div class="msub" id="mSub"></div>
+      <div class="mpill">
+        <button id="mBack" title="A minute earlier (hold to keep going)" aria-label="A minute earlier">&lsaquo;</button>
+        <button class="mtime" id="mClock" title="Open the dial" aria-label="Open the dial">06:30</button>
+        <button id="mFwd" title="A minute later (hold to keep going)" aria-label="A minute later">&rsaquo;</button>
+        <button class="nowbtn" id="mNow" data-live="0">Now</button>
+      </div>
+    </div>
+
+    <div class="routekey" id="routeKey" hidden></div>
+
+    <div class="mapctl" id="mapctl">
+      <button id="styleBtn" title="Map style" aria-label="Map style" aria-haspopup="menu" aria-expanded="false">
+        <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3 2.5 8 12 13l9.5-5L12 3Z"/><path d="m2.5 12.2 9.5 5 9.5-5"/><path d="m2.5 16.2 9.5 5 9.5-5"/></svg>
+      </button>
+      <button id="dialBtn" title="Show or hide the dial" aria-label="Dial" aria-pressed="true">
+        <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="8.5"/><path d="M12 3.5v3M12 12l3.2-2.2"/></svg>
+      </button>
+      <button id="locBtn" title="Show where I am" aria-label="Show where I am" aria-pressed="false">
+        <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="6.5"/><circle cx="12" cy="12" r="2" class="fillme"/><path d="M12 2.5v3M12 18.5v3M2.5 12h3M18.5 12h3"/></svg>
+      </button>
+      <button id="profBtn" title="Show or hide the elevation profile" aria-label="Elevation profile" aria-pressed="false">
+        <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M2.5 19.5h19"/><path d="m2.5 16 5-7 4 4.5 3.5-5 6.5 7.5"/></svg>
+      </button>
+    </div>
+    <div class="stylemenu" id="styleMenu" role="menu" aria-label="Map style" hidden></div>
+
     <div class="zoomctl">
       <button id="zIn" title="Zoom in" aria-label="Zoom in">+</button>
       <button id="zOut" title="Zoom out" aria-label="Zoom out">&minus;</button>
-      <button id="zFit" class="fit" title="Fit the whole course" aria-label="Fit the whole course">FIT</button>
+      <button id="zFit" class="fit" title="Fit the whole course" aria-label="Fit the whole course">Fit</button>
     </div>
-    <div class="hint" id="hint">Drag the ring to move through the race &middot; tap the course to see who passes</div>
+    <div class="hint" id="hint"><span class="hide-sm">Drag the ring to move through the race, or tap the course to see who passes</span><span class="show-sm">Drag the ring or tap the course</span></div>
   </div>
 
-  <aside class="panel">
+  <section class="profile" id="profile" aria-label="Elevation profile" hidden>
+    <div class="prof-head">
+      <span class="prof-title">Elevation</span>
+      <span class="prof-name" id="profName"></span>
+      <span class="prof-stats" id="profStats"></span>
+      <button class="prof-x" id="profClose" title="Hide the elevation profile" aria-label="Hide the elevation profile">&times;</button>
+    </div>
+    <div class="prof-body" id="profBody">
+      <svg id="profSvg" tabindex="0" role="img" aria-label="Elevation profile"></svg>
+      <div class="prof-tip" id="profTip" hidden></div>
+      <div class="prof-empty" id="profEmpty" hidden></div>
+    </div>
+  </section>
+
+  <aside class="panel" id="panel">
+    <button class="sheet-handle" id="sheetBtn" aria-label="Show or hide the list" aria-expanded="true"><i></i></button>
     <h2>
       <span class="tabs" role="tablist">
         <button role="tab" data-tab="runners" aria-selected="true">Runners</button>
@@ -101,6 +149,7 @@
 <script src="https://unpkg.com/maplibre-gl@4.7.1/dist/maplibre-gl.js"></script>
 <script src="js/gpx.js"></script>
 <script src="js/plan.js"></script>
+<script src="js/profile.js"></script>
 <script src="js/app.js"></script>
 <script src="js/tour.js"></script>
 </body>
